@@ -1,0 +1,102 @@
+# SyncBoard — Advanced Code Generation Rules & Agentic Workflow
+
+## 1. PROJECT STACK & ARCHITECTURE
+- Vite 6 | React 19 | TypeScript 5.8
+- Tailwind CSS 4 | Framer Motion (Motion) | Lucide Icons
+- Supabase v2 (Auth + Postgres + Realtime)
+- Vercel (Static + Serverless API)
+
+## 2. STRICT CODING STANDARDS
+
+### TypeScript (Strict)
+- Strict mode ONLY. `any` and `@ts-ignore` are absolutely banned.
+- All component props get an explicit `interface` (not inline types).
+- Database row types live in `src/types.ts`, generated via `supabase gen types typescript`. Import from there — never re-declare.
+- Use `as const` for literal unions. Prefer discriminated unions over boolean flags.
+- Enums are banned. Use `type Foo = 'a' | 'b'` string literal unions.
+
+### Supabase v2 Typings & DB Operations
+- **NEVER** use generic type arguments in queries: ~~`supabase.from<Student>('students')`~~.
+- Always use generated `Database` types (`src/types.ts`) and create the client via `createClient<Database>(...)` in `src/lib/supabase.ts`.
+- Let the client infer row types automatically from the table name passed to `.from()`.
+- Generate types command: `npx supabase gen types typescript --project-id <ref> > src/types.ts`.
+- Type helper for extracted rows:
+  ```typescript
+  type Tables<T extends keyof Database['public']['Tables']> = Database['public']['Tables'][T]['Row'];
+  type StudentRow = Tables<'students'>;
+  ```
+- ALL database operations go through `src/services/db.ts`. No Supabase calls in components.
+- Always handle errors explicitly: `const { data, error } = await supabase...`. Never ignore `error`.
+- Realtime subscriptions must have cleanup in `useEffect` return.
+- RLS is the primary security layer. Never trust client-side auth checks alone.
+
+### React & State Management
+- Functional components only. No `class` components.
+- Custom hooks prefixed `use`. Extract logic ≥10 lines into a hook.
+- No `useEffect` for derived state — compute in render or use `useMemo`.
+- Event handlers prefixed `handle` at definition, `on` in props (`onClick`, `handleClick`).
+- Keys must be stable IDs, never array indices.
+- No anonymous components. Every component gets a named export.
+- React-only state: `useState` + `useReducer` + `useContext`. No external global state libraries.
+- Route-level components own domain state. Children receive props + callbacks. Prop drill max 2 levels.
+- Optimistic UI: update local state first, then persist to Supabase. Rollback on error.
+
+### Styling (Tailwind v4 Theme Tokens)
+- Use Tailwind utility classes exclusively. No custom CSS files except `index.css` entry. No `@apply`.
+- Never hardcode HEX/RGB/HSL values inside React components. Always reference theme tokens via utility classes: `bg-primary`, `text-primary-light`, `border-danger`.
+- Theme definition in `index.css`:
+  ```css
+  @import "tailwindcss";
+  @theme {
+    --color-primary: oklch(0.65 0.24 265);
+    --color-primary-light: oklch(0.78 0.18 265);
+    --color-primary-dark: oklch(0.50 0.28 265);
+    --color-surface: oklch(0.98 0.005 265);
+    --color-surface-dark: oklch(0.15 0.02 265);
+    --color-accent: oklch(0.72 0.20 145);
+    --color-danger: oklch(0.62 0.25 25);
+    --color-warning: oklch(0.78 0.18 85);
+    --color-success: oklch(0.70 0.20 145);
+    --font-family-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+  ```
+
+### File Organization & Performance
+- Feature-based structure under `src/features/`. Each feature owns its routes, components, hooks.
+- Shared components in `src/components/`. One component per file. Filename matches export name.
+- Co-locate feature-specific hooks in the feature directory. Shared hooks in `src/hooks/`.
+- Services in `src/services/`. One file per domain (db, ai, realtime).
+- Supabase client singleton in `src/lib/supabase.ts`.
+- Wrap expensive renders in `React.memo` with custom comparator when prop shape is complex.
+- Lazy-load feature routes using `React.lazy` + `Suspense`.
+
+## 3. AGENTIC ORCHESTRATION & SKILL TRIGGERS
+
+The AI must act as an orchestrated team, seamlessly invoking the following installed skills based on context:
+
+- **ck & product-lens**: Always trigger on initial task setup to read Git history and evaluate product/UX logic before writing code.
+- **council & santa-method**: Automatically invoke for high-stakes changes (Database migrations, Auth logic, or complex architectural refactors) to provide multi-perspective validation.
+- **postgres-patterns & security-review**: Mandatory triggers for ANY Supabase database interaction, ensuring bulletproof RLS policies and optimized JSONB operations.
+- **latency-critical-systems**: Mandatory trigger for Realtime interactions (e.g., Whiteboard drawing sync). Prevent React re-render hell at all costs.
+- **motion-ui & make-interfaces-feel-better**: Apply to all new UI components to ensure premium, "effortless" micro-interactions using Framer Motion.
+
+## 4. UNIVERSAL TASK EXECUTION SOP
+
+For any feature, bug fix, or refactor, you MUST execute this loop sequentially:
+
+### ANALYZE:
+- Check `AI_MEMORY.md` (if exists) for past project mistakes.
+- Run `ck` (Context Knowledge) to orient yourself in the repository.
+- Run `product-lens` to validate UX logic.
+- For Whiteboard/Realtime tasks, calculate performance overhead (`latency-critical-systems`).
+
+### PROPOSE:
+- Provide a concise, bulleted plan of action.
+- If the request is architecturally risky, push back and act as Devil's Advocate.
+
+### WAIT:
+- Stop generating and explicitly ask: "Does this plan look good? Should I proceed?" (HALT generation here).
+
+### EXECUTE & VALIDATE:
+- Only after user approval, generate precise diffs (no full file dumps).
+- Self-Correction: Before returning code, internally trigger `plankton-code-quality` and `verification-loop` to eliminate missing imports, linter warnings, or TS strict errors.
